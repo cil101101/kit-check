@@ -4,7 +4,10 @@
   "description": "Find, explain and clean up your Claude Code skills (/myskills), with at most one short reminder per message.",
   "types": "./types/index.d.ts",
   "author": {
-    "name": "cil101101"
+    "name": "CIL Digital Service",
+    "url": "https://cil101101.com"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "homepage": "https://github.com/cil101101/skill-manager",
+  "repository": "https://github.com/cil101101/skill-manager"
 }

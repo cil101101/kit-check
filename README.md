@@ -14,20 +14,36 @@ Every enabled skill puts its description into each new session. With a few hundr
 ## Requirements
 
 - Claude Code with the `claude` command on your PATH
-- Python 3.10 or newer on your PATH as `python` (standard library only, nothing to install)
+- Python 3.10 or newer on your PATH as `python` or `python3` (standard library only, nothing to install)
+- Tested on Windows. macOS and Linux should work but have not been tested yet: please open an issue if something breaks.
 
 ## Privacy
 
 The plugin reads your Claude Code transcripts (`~/.claude/projects/`) **on your own machine**. It stores only the skill name, the time and the session id of each use. It never stores your messages, and it sends nothing anywhere.
 
+## Safety
+
+Disabling never deletes anything: your own skills are moved to a disabled folder and plugins are turned off with Claude Code's own command. Every action is logged and `restore last` undoes it. You use it at your own risk (see the license); back up `~/.claude` first if you are unsure.
+
 ## Install
 
-```sh
-git clone <this repository> skill-manager
-claude --plugin-dir ./skill-manager
+At the prompt of a Claude Code terminal session:
+
+```
+/plugin install skill-manager --marketplace cil101101/skill-manager
 ```
 
-To load it in every session, add the folder to `CLAUDE_CODE_PLUGIN_DIRS` in the `env` section of `~/.claude/settings.json`.
+Answer `y` to add the marketplace, then choose a scope (user is the usual one).
+
+From a shell:
+
+```sh
+claude plugin install skill-manager --marketplace cil101101/skill-manager
+```
+
+In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `cil101101/skill-manager`, then Add plugin.
+
+Then type `/myskills`.
 
 ## Your data
 
@@ -72,4 +88,4 @@ Add `--lang en` for English messages.
 
 ## License
 
-MIT
+MIT. Made by [CIL Digital Service](https://cil101101.com).

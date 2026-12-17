@@ -1,0 +1,15 @@
+{
+  "name": "cil-digital-service",
+  "owner": {
+    "name": "CIL Digital Service",
+    "url": "https://cil101101.com"
+  },
+  "plugins": [
+    {
+      "name": "skill-manager",
+      "source": "./",
+      "description": "Find, explain and clean up your Claude Code skills (/myskills), with at most one short reminder per message."
+    }
+  ],
+  "description": "Claude Code plugins by CIL Digital Service"
+}

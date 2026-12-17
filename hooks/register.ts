@@ -21,7 +21,18 @@ async function readJson<T>($: Dollar, path: string): Promise<T | null> {
 }
 
 const script = ($: Dollar): string => `${$.plugin.root}/scripts/skillmgr.py`
-const python = ($: Dollar, args: string[], timeoutMs: number) => $.process.run(['python', '-I', script($), ...args], { timeoutMs })
+let py: string | null = null // the interpreter that answered first; macOS and Linux often have only python3
+
+async function python($: Dollar, args: string[], timeoutMs: number) {
+  for (const bin of py ? [py] : ['python', 'python3']) {
+    try {
+      const run = await $.process.run([bin, '-I', script($), ...args], { timeoutMs })
+      py = bin
+      return run
+    } catch {}
+  }
+  throw new Error('python not found')
+}
 
 async function data($: Dollar): Promise<string | null> {
   if (dataDir) return dataDir
@@ -58,7 +69,7 @@ export const register: Register = on => {
     return {
       text: run.stdout.trim(),
       context: [
-        `To disable, confirm the list with the user, then run with Bash: python -I "${script($)}" --lang ${lang} disable <skill or command>…; ` +
+        `To disable, confirm the list with the user, then run with Bash: ${py ?? 'python'} -I "${script($)}" --lang ${lang} disable <skill or command>…; ` +
           `a whole plugin: disable-plugin <plugin>; undo: restore last; log: history. Plugin skills can't be disabled one by one. ` +
           `"No recorded use" is not "never used": a skill the model read directly is not recorded. Answer the user in ${lang === 'en' ? 'English' : 'Traditional Chinese'}.`,
       ],
