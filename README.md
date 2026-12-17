@@ -1,0 +1,75 @@
+# skill-manager
+
+A Claude Code plugin that shows which of your skills take up space, which you never use, and which are duplicates. It disables the ones you pick and can undo every change.
+
+Every enabled skill puts its description into each new session. With a few hundred skills that adds up to tens of thousands of tokens, mostly for skills you have never used.
+
+## What it does
+
+- **`/myskills`** prints a cleanup report: how many skills are enabled, roughly how many tokens their descriptions cost, which ones have no recorded use, which ones are identical, and which you use most. `/myskills en` or `/myskills zh` switches the language (English / 繁體中文).
+- **Disable and restore.** Ask Claude to disable skills from the report. Your own skills and commands are moved to a disabled folder; nothing is deleted. Plugin skills can only be turned off with their whole plugin, through `claude plugin disable`. Every action is logged, and `restore` undoes it.
+- **Usage history that lasts.** Claude Code deletes transcripts after 30 days by default. At each session start the plugin reads only new transcript lines and records which skill was used and when. That history stays after the transcripts are gone.
+- **Optional one-line reminders.** If you provide `triggers.json` (see below), a message that clearly matches a skill gets one line at the top of the reply, such as `💡 Try /site-report`. It shows at most one per message and three per session. Say "turn off skill reminders" to stop them.
+
+## Requirements
+
+- Claude Code with the `claude` command on your PATH
+- Python 3.10 or newer on your PATH as `python` (standard library only, nothing to install)
+
+## Privacy
+
+The plugin reads your Claude Code transcripts (`~/.claude/projects/`) **on your own machine**. It stores only the skill name, the time and the session id of each use. It never stores your messages, and it sends nothing anywhere.
+
+## Install
+
+```sh
+git clone <this repository> skill-manager
+claude --plugin-dir ./skill-manager
+```
+
+To load it in every session, add the folder to `CLAUDE_CODE_PLUGIN_DIRS` in the `env` section of `~/.claude/settings.json`.
+
+## Your data
+
+Your data lives in `~/.claude/skill-manager/`, outside the plugin folder, so updating the plugin never touches it.
+
+| File | What it is |
+|---|---|
+| `skills.db` | SQLite database: skills, recorded uses, the action log |
+| `summary.json` | the report data, exported for the plugin |
+| `config.json` | optional settings (below) |
+| `triggers.json` | optional reminder keywords; without it, no reminders |
+
+`config.json`, every key optional:
+
+```json
+{
+  "disabled_dirs": ["~/.claude/skills_disabled"],
+  "self_made": ["my-*"],
+  "origins": { "some-skill": "github:owner/repo" }
+}
+```
+
+The first `disabled_dirs` entry is where disabled skills are moved. It defaults to `~/.claude/skills_disabled`.
+
+## Command line
+
+```sh
+python scripts/skillmgr.py scan | report | history | where | selftest
+python scripts/skillmgr.py disable <skill or command> ...
+python scripts/skillmgr.py disable-plugin <plugin> ...
+python scripts/skillmgr.py restore [batch|last]
+```
+
+Add `--lang en` for English messages.
+
+## Limits
+
+- "No recorded use" is not the same as "never used". A skill that Claude follows without calling it, for example by reading its file directly, is not recorded.
+- On the first scan, history only goes back as far as your transcripts do, usually 30 days.
+- Token numbers are estimates: description length divided by 3.5.
+- Skills synced from claude.ai and plugins that policy enables are listed, but this plugin can't turn them off.
+
+## License
+
+MIT
