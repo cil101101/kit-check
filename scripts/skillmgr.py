@@ -9,7 +9,7 @@ python skillmgr.py history
 python skillmgr.py where                                # print the data folder
 python skillmgr.py selftest
 Standard library only. Your data lives in ~/.claude/skill-manager/: skills.db (the source of truth), summary.json
-(exported for the mod), config.json (optional settings) and triggers.json (optional reminder keywords).
+(exported for the mod), config.json (optional settings), triggers.auto.json (reminder keywords from skill descriptions) and triggers.json (optional hand-made keywords that replace them).
 """
 import fnmatch, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, time
 from pathlib import Path
@@ -214,8 +214,41 @@ def scan():
     tmp = DATA / "summary.json.tmp"
     tmp.write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, DATA / "summary.json")  # atomic: the mod never reads a half-written file
+    tmp = DATA / "triggers.auto.json.tmp"
+    tmp.write_text(json.dumps(auto_triggers(db), ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, DATA / "triggers.auto.json")
     db.close()
     print(f"scanned {len(rows)} skills/commands, {added} new uses recorded")
+
+
+QUOTED = re.compile(r'["“「『]([^"”」』\n\\]{3,60})["”」』]')
+WORD = re.compile(r"[a-z][a-z0-9]{3,}")
+STOP = set("""use used uses using when user users want wants asks asked asking also this that with from into your their
+them they have been will would should could which what about such like make makes made only more most other some than then
+there these those each very just same over under after before while where does doesn need needs help helps skill skills
+claude code tool tools file files work works task tasks trigger triggers mandatory strong including includes says said""".split())
+
+
+def auto_triggers(db):
+    """Reminder keywords built from each enabled skill's own description, for anyone without a hand-made triggers.json.
+    Quoted phrases ("deploy my app", 「網站設計報告」) are strong; rare description words are weak and need two to match."""
+    rows = db.execute("select name, plugin, description from skills where enabled=1").fetchall()
+    words = [(n, p, d or "", list(dict.fromkeys(w for w in WORD.findall((d or "").lower()) if w not in STOP))) for n, p, d in rows]
+    df = {}
+    for *_, ws in words:
+        for w in ws:
+            df[w] = df.get(w, 0) + 1
+    rare = max(3, len(rows) // 100)  # a word in more than ~1% of skills says nothing about which one
+    out = []
+    for name, plugin, desc, ws in words:
+        natural = [q.strip() for q in QUOTED.findall(desc) if len(q.strip()) >= 6 or re.search(r"[㐀-鿿]{2}", q)]
+        parts = [p for p in re.split(r"[^a-z0-9]+", name.lower()) if len(p) >= 3 and p not in STOP]  # slack-gif-creator: gif counts
+        weak = parts + [w for w in ws if df[w] <= rare and w not in parts][:8]
+        weak = list(dict.fromkeys(weak + [w[:-1] for w in weak if w.endswith("s") and not w.endswith("ss")]))  # labels -> label too
+        if natural or len(weak) >= 2:
+            out.append({"name": name, "source": plugin or "user", "enabled": True, "description": "", "how": "", "summary_zh": "",
+                        "triggers_en": [], "triggers_zh": [], "natural": natural, "weak": weak, "costly": False})
+    return {"built": time.strftime("%Y-%m-%d"), "auto": True, "skills": out}
 
 
 def build_summary(db):
@@ -428,6 +461,14 @@ def selftest():
     assert body_hash("---\nname: x\n---\nA  b") == body_hash("---\nname: y\n---\nA b")
     assert TOOL.findall('{"name":"Skill","input":{"skill":"superpowers:brainstorming","args":"x"}}') == ["superpowers:brainstorming"]
     assert CMD.findall("<command-name>/llm-council</command-name>") == ["llm-council"]
+    mem = sqlite3.connect(":memory:")
+    mem.executescript(SCHEMA)
+    mem.executemany("insert into skills(name, plugin, description, enabled, path) values(?,?,?,1,?)", [
+        ("deploy", None, 'Deploy to Vercel. Use when the user says "deploy my app" or 「幫我上線」.', "a"),
+        ("pdf", "docs@m", "Fill PDF forms and merge PDF pages.", "b"), ("bare", None, "x", "c")])
+    t = {s["name"]: s for s in auto_triggers(mem)["skills"]}
+    assert t["deploy"]["natural"] == ["deploy my app", "幫我上線"] and t["pdf"]["source"] == "docs@m", t
+    assert {"pdf", "fill", "forms", "form", "merge", "pages", "page"} <= set(t["pdf"]["weak"]) and "bare" not in t, t
     sandbox_test()
     print("selftest ok")
 

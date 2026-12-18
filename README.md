@@ -9,7 +9,7 @@ Every enabled skill puts its description into each new session. With a few hundr
 - **`/myskills`** prints a cleanup report: how many skills are enabled, roughly how many tokens their descriptions cost, which ones have no recorded use, which ones are identical, and which you use most. `/myskills en` or `/myskills zh` switches the language (English / 繁體中文).
 - **Disable and restore.** Ask Claude to disable skills from the report. Your own skills and commands are moved to a disabled folder; nothing is deleted. Plugin skills can only be turned off with their whole plugin, through `claude plugin disable`. Every action is logged, and `restore` undoes it.
 - **Usage history that lasts.** Claude Code deletes transcripts after 30 days by default. At each session start the plugin reads only new transcript lines and records which skill was used and when. That history stays after the transcripts are gone.
-- **Optional one-line reminders.** If you provide `triggers.json` (see below), a message that clearly matches a skill gets one line at the top of the reply, such as `💡 Try /site-report`. It shows at most one per message and three per session. Say "turn off skill reminders" to stop them.
+- **One-line reminders, no setup.** When a message clearly matches one of your installed skills, the reply starts with one line such as `💡 Try /site-report`. The keywords come from each skill's own description, rebuilt at every session start, so they fit whatever you have installed. At most one per message and three per session. Say "turn off skill reminders" to stop them. For finer control, write your own `triggers.json` (below); it replaces the automatic keywords.
 
 ## Requirements
 
@@ -54,7 +54,8 @@ Your data lives in `~/.claude/skill-manager/`, outside the plugin folder, so upd
 | `skills.db` | SQLite database: skills, recorded uses, the action log |
 | `summary.json` | the report data, exported for the plugin |
 | `config.json` | optional settings (below) |
-| `triggers.json` | optional reminder keywords; without it, no reminders |
+| `triggers.auto.json` | reminder keywords built from your skills' descriptions (rebuilt each scan) |
+| `triggers.json` | optional hand-made reminder keywords; when present, used instead of the automatic ones |
 
 `config.json`, every key optional:
 

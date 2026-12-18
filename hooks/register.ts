@@ -102,8 +102,8 @@ async function addition($: Dollar, text: string): Promise<string> {
   if (shown.size >= PER_SESSION || !(await remindersOn($))) return ''
   const dir = await data($)
   if (!dir) return ''
-  // no triggers.json = no reminders: the keywords are personal, so a fresh install starts quiet
-  triggers ??= await readJson<SkillData>($, `${dir}/triggers.json`)
+  // a hand-made triggers.json wins; otherwise the keywords scan builds from each skill's own description
+  triggers ??= (await readJson<SkillData>($, `${dir}/triggers.json`)) ?? (await readJson<SkillData>($, `${dir}/triggers.auto.json`))
   inventory ??= (await readJson<{ skills: InventoryRow[] }>($, `${dir}/summary.json`))?.skills ?? null
   if (!triggers || !inventory) return ''
   const inv = inventory
