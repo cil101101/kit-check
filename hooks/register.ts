@@ -103,7 +103,9 @@ async function addition($: Dollar, text: string): Promise<string> {
   const dir = await data($)
   if (!dir) return ''
   // a hand-made triggers.json wins; otherwise the keywords scan builds from each skill's own description
-  triggers ??= (await readJson<SkillData>($, `${dir}/triggers.json`)) ?? (await readJson<SkillData>($, `${dir}/triggers.auto.json`))
+  // a hand-made file without a skills list (a half-written {}) falls back too, instead of silencing every reminder
+  const valid = (d: SkillData | null): SkillData | null => (Array.isArray(d?.skills) ? d : null)
+  triggers ??= valid(await readJson<SkillData>($, `${dir}/triggers.json`)) ?? valid(await readJson<SkillData>($, `${dir}/triggers.auto.json`))
   inventory ??= (await readJson<{ skills: InventoryRow[] }>($, `${dir}/summary.json`))?.skills ?? null
   if (!triggers || !inventory) return ''
   const inv = inventory

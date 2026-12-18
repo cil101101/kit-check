@@ -45,3 +45,13 @@ test('no keyword file at all: the message goes through untouched', async ($, on)
   await $.prompt.submit({ wait: true, origin: { kind: 'composer' }, text: 'please transcribe this podcast, one line per speaker' })
   expect(sent()).toBe('please transcribe this podcast, one line per speaker')
 })
+
+test('a hand-made triggers.json without a skills list falls back to the automatic one', async ($, on) => {
+  const sent = engine(on, {
+    'summary.json': summary,
+    'triggers.json': {},
+    'triggers.auto.json': { built: 'x', skills: [row({ weak: ['transcribe', 'speaker'] })] },
+  })
+  await $.prompt.submit({ wait: true, origin: { kind: 'composer' }, text: 'please transcribe this podcast, one line per speaker' })
+  expect(sent()).toContain('/assemblyai-transcribe')
+})
