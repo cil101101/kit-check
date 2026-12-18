@@ -63,11 +63,15 @@ test("/myskills saves Claude's own count of the skill listing for the report", a
   on('store.get', () => ({ value: undefined }))
   on('session.usage', () => ({ value: { startedAt: 0, rateLimits: [], context: { window: 200000, breakdown: {
     skills: { totalSkills: 3, includedSkills: 2, tokens: 90, skillFrontmatter: [{ name: 'polish', source: 'plugin', pluginName: 'impeccable', tokens: 50 }] },
+    agents: [{ agentType: 'kit:helper', source: 'plugin', tokens: 100 }],
+    mcpTools: [{ name: 'call', serverName: 'plugin_kit_api', tokens: 1000, isLoaded: true }],
   } } } }))
   on('fs.write', (_: unknown, e: { path: string; text: string }) => ((written[e.path.split(/[\\/]/).pop()!] = e.text), { value: {} }))
   await $.command.run({ command: 'myskills', args: '' } as any)
   const saved = JSON.parse(written['engine.json'] ?? '{}')
   expect(saved.skills).toEqual({ total: 3, included: 2, tokens: 90, rows: [{ name: 'polish', plugin: 'impeccable', tokens: 50 }] })
+  expect(saved.agents).toEqual([{ type: 'kit:helper', source: 'plugin', tokens: 100 }])
+  expect(saved.mcp).toEqual([{ server: 'plugin_kit_api', tokens: 1000, loaded: true }])
 })
 
 test('a new user gets the report in English; /myskills zh switches to Chinese', async ($, engineOn) => {

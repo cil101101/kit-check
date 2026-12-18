@@ -315,6 +315,53 @@ def engine():
         return None, {}
 
 
+def plugin_report(s, e, tok):
+    """One line per enabled plugin: what it adds to every session and how often its skills were used."""
+    ps = {}
+    new = lambda: dict(tokens=0, items=0, agents=0, mcp=0, uses=0, last=None)
+    for x in s["skills"]:
+        if x["plugin"] and x["enabled"]:
+            p = ps.setdefault(x["plugin"].split("@")[0], new())
+            p["items"] += 1
+            p["tokens"] += tok.get(x["id"], x["tokens"])
+            p["uses"] += x["uses"]
+            p["last"] = max(filter(None, (p["last"], x["last_used"])), default=None)
+    # Claude lists only loaded plugins' agents and tools, so a plugin with no skills still gets its line
+    for a in (e or {}).get("agents") or []:  # agent types read "plugin:agent"
+        if a.get("source") == "plugin" and ":" in a["type"]:
+            p = ps.setdefault(a["type"].split(":")[0], new())
+            p["agents"] += 1
+            p["tokens"] += a["tokens"]
+    for t in (e or {}).get("mcp") or []:  # a plugin's servers read "plugin_<plugin>_<server>" (seen 2026-12)
+        srv = t["server"]
+        if not srv.startswith("plugin_"):
+            continue
+        rest = srv[len("plugin_"):]  # plugin names hold "_" and "-", so prefer a plugin already listed
+        name = next((k for k in sorted(ps, key=len, reverse=True) if rest.startswith(k + "_")), rest.rsplit("_", 1)[0])
+        if name:
+            p = ps.setdefault(name, new())
+            p["mcp"] += 1
+            p["tokens"] += t["tokens"] if t.get("loaded") else 0  # a deferred tool costs nothing until loaded
+    if not ps:
+        return
+    print(say(f"\n外掛（{len(ps)} 個啟用中，依每次對話佔的 token 排序；外掛只能整個開關）：",
+              f"\nPlugins ({len(ps)} enabled, by tokens added to every session; a plugin turns on or off as a whole):"))
+    total = sum(p["tokens"] for p in ps.values()) or 1
+    for name, p in sorted(ps.items(), key=lambda kv: -kv[1]["tokens"]):
+        parts = say(f"{p['items']} 個技能／指令", f"{p['items']} skills/commands") + \
+            (say(f"、{p['agents']} 個代理人", f", {p['agents']} agents") if p["agents"] else "") + \
+            (say(f"、{p['mcp']} 個 MCP 工具", f", {p['mcp']} MCP tools") if p["mcp"] else "")
+        last = (p["last"] or "?")[:10]
+        use = say(f"技能用過 {p['uses']} 次，最近 {last}", f"skills used {p['uses']}x, last {last}") if p["uses"] else \
+            say("技能沒有使用紀錄；代理人／MCP 用沒用看不到", "no recorded skill use; agent/MCP use can't be seen") if p["agents"] or p["mcp"] else \
+            say("⚠ 沒有使用紀錄", "⚠ no recorded use")
+        print(f"  {name}: {p['tokens']:,} {say('token', 'tokens')} ({p['tokens'] * 100 // total}%) · {parts} · {use}")
+    print(say(f"  （% 是佔所有外掛合計 {total:,} token 的比例。使用紀錄從 {s.get('history_from') or '第一次掃描'} 起算，只算技能和指令。"
+              + ("" if e and "agents" in e else "代理人和 MCP 工具的 token 要在 Claude Code 裡打一次 /myskills 才會算進來。") + "關掉整個外掛：disable-plugin <名稱>）",
+              f"  (% is the share of {total:,} tokens for all plugins together. Use history starts {s.get('history_from') or 'at the first scan'} and counts skills and commands only. "
+              + ("" if e and "agents" in e else "Agent and MCP tool tokens are added after you type /myskills once in Claude Code. ") + "To turn one off: disable-plugin <name>)"))
+
+
 def report():
     s = json.loads((DATA / "summary.json").read_text(encoding="utf-8"))
     t = s["totals"]
@@ -346,12 +393,14 @@ def report():
         print(say("\n同名但內容不同：", "\nSame name, different content:"))
         for g in s["name_clashes"]:
             print("  " + " / ".join(g))
+    plugin_report(s, e, tok)
     groups = {}
-    for c in s["candidates"]:
-        key = say("外掛 ", "plugin ") + c["plugin"].split("@")[0] if c["plugin"] else say("自己的技能資料夾", "your skills folder") if c["kind"] == "skill" else say("自己的指令", "your commands")
+    own = [c for c in s["candidates"] if not c["plugin"]]  # plugins are judged whole, in the section above
+    for c in own:
+        key = say("自己的技能資料夾", "your skills folder") if c["kind"] == "skill" else say("自己的指令", "your commands")
         groups.setdefault(key, []).append(c)
-    print(say(f"\n建議檢查 {len(s['candidates'])} 個（外掛的要整個外掛關，不能單獨搬）：",
-              f"\n{len(s['candidates'])} to review (no recorded use or duplicate; plugin skills can only be turned off with their whole plugin):"))
+    print(say(f"\n你自己的技能／指令，建議檢查 {len(own)} 個（沒有使用紀錄或內容重複）：",
+              f"\nYour own skills/commands, {len(own)} to review (no recorded use or duplicate):"))
     for key, items in sorted(groups.items(), key=lambda kv: -sum(c["tokens"] for c in kv[1])):
         print(say(f"  {key}：{len(items)} 個，約 {sum(c['tokens'] for c in items):,} token", f"  {key}: {len(items)}, about {sum(c['tokens'] for c in items):,} tokens"))
     used = sorted((x for x in s["skills"] if x["uses"]), key=lambda x: -x["uses"])[:10]
@@ -534,6 +583,19 @@ def sandbox_test():
                 {"name": "demo", "plugin": None, "tokens": 40}, {"name": "impeccable:polish", "plugin": "impeccable@x", "tokens": 50}]}}), encoding="utf-8")
             assert engine()[1] == {"demo": 40, "impeccable:polish": 50}, engine()
             report()  # must print with Claude's figures and the over-the-limit warning, without crashing
+            import contextlib, io
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                plugin_report({"skills": [
+                    {"id": "kit:a", "plugin": "kit@m", "enabled": 1, "tokens": 9, "uses": 2, "last_used": "2026-12-01T00:00"},
+                    {"id": "kit:b", "plugin": "kit@m", "enabled": 1, "tokens": 9, "uses": 0, "last_used": None},
+                    {"id": "off:c", "plugin": "off@m", "enabled": 0, "tokens": 9, "uses": 0, "last_used": None}]},
+                    {"agents": [{"type": "kit:helper", "source": "plugin", "tokens": 100}],
+                     "mcp": [{"server": "plugin_kit_api", "tokens": 1000, "loaded": True}, {"server": "plugin_kit_api", "tokens": 5000, "loaded": False},
+                             {"server": "plugin_solo_srv", "tokens": 70, "loaded": True}]},
+                    {"kit:a": 20})
+            o = out.getvalue()
+            assert "kit: 1,129" in o and "1 agent" in o.replace("1 個代理人", "1 agent") and "\n  off" not in o and "solo: 70" in o and "⚠" not in o.split("solo:")[1].split("\n")[0], o  # 20+9+100+1000; deferred tool and disabled plugin left out
         finally:
             HOME, DATA, CONFIG, plugin_list = saved
 

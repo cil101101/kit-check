@@ -95,6 +95,8 @@ async function measure($: Dollar): Promise<void> {
     skills: { total: skills.totalSkills, included: skills.includedSkills, tokens: skills.tokens,
       rows: skills.skillFrontmatter.map(r => ({ name: r.name, plugin: r.pluginName ?? null, tokens: r.tokens })) },
     commands: cmds ? { total: cmds.totalCommands, included: cmds.includedCommands, tokens: cmds.tokens } : null,
+    agents: (b.agents ?? []).map(a => ({ type: a.agentType, source: a.source, tokens: a.tokens })),
+    mcp: (b.mcpTools ?? []).map(t => ({ server: t.serverName, tokens: t.tokens, loaded: t.isLoaded })),
   }))
 }
 
