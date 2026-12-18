@@ -302,11 +302,40 @@ def label(r):
     return f"{r['id']}（{r['origin']}，{'啟用' if r['enabled'] else '停用'}）"
 
 
+def engine():
+    """Claude's own count of the skill listing, saved by the mod at each /myskills; None from a plain command line."""
+    try:
+        e = json.loads((DATA / "engine.json").read_text(encoding="utf-8"))
+        tok = {}
+        for r in e["skills"]["rows"]:
+            short = r["name"].split(":")[-1]
+            tok[f"{r['plugin'].split('@')[0]}:{short}" if r["plugin"] else r["name"]] = r["tokens"]
+        return e, tok
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None, {}
+
+
 def report():
     s = json.loads((DATA / "summary.json").read_text(encoding="utf-8"))
     t = s["totals"]
-    print(say(f"啟用中 {t['enabled']} 個技能／指令，每次對話開頭的描述約 {t['enabled_tokens']:,} token（估計）。停用 {t['disabled']} 個。資料 {s['built']}",
-              f"{t['enabled']} skills/commands enabled; their descriptions take about {t['enabled_tokens']:,} tokens at the start of every session (estimate). {t['disabled']} disabled. Data {s['built']}"))
+    e, tok = engine()
+    for c in s["candidates"]:  # Claude's figure where it lists the skill; commands keep the estimate
+        c["tokens"] = tok.get(c["id"], c["tokens"])
+    if e:
+        k, m = e["skills"], e.get("commands")
+        print(say(f"Claude 自己算的：技能清單每次對話佔 {k['tokens']:,} token，{k['total']} 個技能裡放進清單的有 {k['included']} 個。",
+                  f"Claude's own count: the skill listing takes {k['tokens']:,} tokens in every session; {k['included']} of {k['total']} skills fit in it."))
+        if k["included"] < k["total"]:
+            print(say(f"⚠ 另外 {k['total'] - k['included']} 個超出清單上限：Claude 看不到它們的說明，不會自己想到要用。清掉用不到的，其他的才放得進去。",
+                      f"⚠ The other {k['total'] - k['included']} are over the listing's limit: Claude never sees their descriptions, so it won't think of using them. Clearing unused ones makes room."))
+        if m:
+            print(say(f"指令清單另佔 {m['tokens']:,} token（{m['included']}/{m['total']} 個）。",
+                      f"The command listing takes another {m['tokens']:,} tokens ({m['included']}/{m['total']})."))
+        print(say(f"啟用中 {t['enabled']} 個技能／指令，停用 {t['disabled']} 個。資料 {s['built']}",
+                  f"{t['enabled']} skills/commands enabled, {t['disabled']} disabled. Data {s['built']}"))
+    else:
+        print(say(f"啟用中 {t['enabled']} 個技能／指令，每次對話開頭的描述約 {t['enabled_tokens']:,} token（估計；在 Claude Code 裡打 /myskills 可拿到 Claude 自己算的數字）。停用 {t['disabled']} 個。資料 {s['built']}",
+                  f"{t['enabled']} skills/commands enabled; their descriptions take about {t['enabled_tokens']:,} tokens at the start of every session (estimate; type /myskills in Claude Code for Claude's own count). {t['disabled']} disabled. Data {s['built']}"))
     print(say(f"使用紀錄從 {s['history_from'] or '（尚無）'} 開始；這段期間用過的有 {t['used']} 個。來源不明 {t['unknown_origin']} 個。",
               f"Usage history starts {s['history_from'] or '(none yet)'}; {t['used']} were used in that time. Origin unknown: {t['unknown_origin']}."))
     if s["identical_groups"]:
@@ -500,6 +529,11 @@ def sandbox_test():
             assert (HOME / "skills" / "demo" / "SKILL.md").is_file() and (HOME / "commands" / "cmd.md").is_file()
             assert _is_junction(HOME / "skills" / "linked")
             restore("last")  # nothing left: must not crash or move anything
+            assert engine() == (None, {})  # no figures from Claude yet: the report keeps its estimate
+            (DATA / "engine.json").write_text(json.dumps({"skills": {"total": 3, "included": 2, "tokens": 90, "rows": [
+                {"name": "demo", "plugin": None, "tokens": 40}, {"name": "impeccable:polish", "plugin": "impeccable@x", "tokens": 50}]}}), encoding="utf-8")
+            assert engine()[1] == {"demo": 40, "impeccable:polish": 50}, engine()
+            report()  # must print with Claude's figures and the over-the-limit warning, without crashing
         finally:
             HOME, DATA, CONFIG, plugin_list = saved
 

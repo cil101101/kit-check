@@ -61,6 +61,7 @@ export const register: Register = on => {
     const arg = e.args.trim().toLowerCase()
     if (arg === 'en' || arg === 'zh') await $.store.set('lang', arg) // /myskills en switches the language for good
     const lang = await langOf($)
+    await measure($).catch(() => {}) // the report falls back to its own estimate when Claude's figures are missing
     const run = await python($, ['report', '--lang', lang], 120000).catch(() => null)
     if (!run || run.exitCode !== 0) {
       const why = run?.stderr.trim().split('\n').pop() ?? pick(lang, '找不到 python 或掃描程式', 'python or the scanner was not found')
@@ -81,6 +82,20 @@ export const register: Register = on => {
     const extra = await addition($, e.text).catch(() => '') // a reminder must never break sending a message
     return next(extra ? { ...e, text: e.text + extra } : e)
   })
+}
+
+// Claude's own count of the skill listing (local estimate, no request sent), saved for the report to read
+async function measure($: Dollar): Promise<void> {
+  const dir = await data($)
+  const b = (await $.session.usage({ breakdown: 'summary' })).context.breakdown
+  if (!dir || !b?.skills) return
+  const { skills, slashCommands: cmds } = b
+  await $.fs.write(`${dir}/engine.json`, JSON.stringify({
+    at: new Date().toISOString(),
+    skills: { total: skills.totalSkills, included: skills.includedSkills, tokens: skills.tokens,
+      rows: skills.skillFrontmatter.map(r => ({ name: r.name, plugin: r.pluginName ?? null, tokens: r.tokens })) },
+    commands: cmds ? { total: cmds.totalCommands, included: cmds.includedCommands, tokens: cmds.tokens } : null,
+  }))
 }
 
 // the text to append to the person's message: a switch confirmation, one reminder line, or nothing

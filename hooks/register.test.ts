@@ -55,3 +55,17 @@ test('a hand-made triggers.json without a skills list falls back to the automati
   await $.prompt.submit({ wait: true, origin: { kind: 'composer' }, text: 'please transcribe this podcast, one line per speaker' })
   expect(sent()).toContain('/assemblyai-transcribe')
 })
+
+test("/myskills saves Claude's own count of the skill listing for the report", async ($, engineOn) => {
+  const on = engineOn as any // the fakes below fill only the fields the mod reads
+  const written: Record<string, string> = {}
+  on('process.run', () => ({ value: { exitCode: 0, stdout: '/data\n', stderr: '' } }))
+  on('store.get', () => ({ value: undefined }))
+  on('session.usage', () => ({ value: { startedAt: 0, rateLimits: [], context: { window: 200000, breakdown: {
+    skills: { totalSkills: 3, includedSkills: 2, tokens: 90, skillFrontmatter: [{ name: 'polish', source: 'plugin', pluginName: 'impeccable', tokens: 50 }] },
+  } } } }))
+  on('fs.write', (_: unknown, e: { path: string; text: string }) => ((written[e.path.split(/[\\/]/).pop()!] = e.text), { value: {} }))
+  await $.command.run({ command: 'myskills', args: '' } as any)
+  const saved = JSON.parse(written['engine.json'] ?? '{}')
+  expect(saved.skills).toEqual({ total: 3, included: 2, tokens: 90, rows: [{ name: 'polish', plugin: 'impeccable', tokens: 50 }] })
+})
