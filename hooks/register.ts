@@ -42,7 +42,7 @@ async function data($: Dollar): Promise<string | null> {
 }
 
 const remindersOn = async ($: Dollar): Promise<boolean> => (await $.store.get('reminders')) !== false
-const langOf = async ($: Dollar): Promise<Lang> => ((await $.store.get('lang')) === 'en' ? 'en' : 'zh')
+const langOf = async ($: Dollar): Promise<Lang> => ((await $.store.get('lang')) === 'zh' ? 'zh' : 'en') // English unless the person chose 中文
 const pick = (lang: Lang, zh: string, en: string): string => (lang === 'en' ? en : zh)
 
 export const register: Register = on => {

@@ -69,3 +69,16 @@ test("/myskills saves Claude's own count of the skill listing for the report", a
   const saved = JSON.parse(written['engine.json'] ?? '{}')
   expect(saved.skills).toEqual({ total: 3, included: 2, tokens: 90, rows: [{ name: 'polish', plugin: 'impeccable', tokens: 50 }] })
 })
+
+test('a new user gets the report in English; /myskills zh switches to Chinese', async ($, engineOn) => {
+  const on = engineOn as any
+  let stored: unknown
+  const runs: string[] = []
+  on('process.run', (_: unknown, e: { argv: string[] }) => (runs.push(e.argv.join(' ')), { value: { exitCode: 0, stdout: 'ok\n', stderr: '' } }))
+  on('store.get', () => ({ value: stored }))
+  on('store.set', (_: unknown, e: { value: unknown }) => ((stored = e.value), { value: undefined }))
+  await $.command.run({ command: 'myskills', args: '' } as any)
+  expect(runs.some(r => r.includes('report --lang en'))).toBe(true)
+  await $.command.run({ command: 'myskills', args: 'zh' } as any)
+  expect(runs.some(r => r.includes('report --lang zh'))).toBe(true)
+})

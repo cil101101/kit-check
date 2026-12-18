@@ -1,6 +1,6 @@
 {
   "name": "skill-manager",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Find, explain and clean up your Claude Code skills (/myskills), with at most one short reminder per message.",
   "types": "./types/index.d.ts",
   "author": {

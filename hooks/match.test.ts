@@ -47,7 +47,8 @@ test('switching reminders by talking, without catching ordinary requests', () =>
 })
 
 test('the note asks for exactly one short line', () => {
-  expect(note('/reddit')).toContain('「💡 可用 /reddit」這一行')
+  expect(note('/reddit', 'zh')).toContain('「💡 可用 /reddit」這一行')
+  expect(note('/reddit')).toContain('"💡 Try /reddit"') // English unless chosen otherwise
 })
 
 test('english note and switches', () => {

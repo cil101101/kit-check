@@ -73,7 +73,7 @@ export function parseLang(raw: string): Lang | null {
   return null
 }
 
-export const note = (slash: string, lang: Lang = 'zh'): string =>
+export const note = (slash: string, lang: Lang = 'en'): string =>
   lang === 'en'
     ? `\n\n[skill-manager reminder, not written by the user: make the first line of your reply exactly "💡 Try ${slash}" and nothing else; do not start the skill yourself; then answer normally.]`
     : `\n\n[skill-manager 提醒，非用戶所寫：請在回覆的第一行只寫「💡 可用 ${slash}」這一行，不加說明、不要自行啟動，然後正常回答。]`

@@ -16,7 +16,7 @@ from pathlib import Path
 
 HOME = Path.home() / ".claude"
 DATA = HOME / "skill-manager"  # outside the plugin folder, so a plugin update never touches your data
-LANG = "zh"  # "en" with --lang en (the mod passes the person's choice)
+LANG = "en"  # "zh" with --lang zh (the mod passes the person's choice)
 CONFIG = DATA / "config.json"  # optional: {"disabled_dirs": [...], "self_made": ["my-*"], "origins": {"skill-id": "..."}}
 
 
@@ -543,7 +543,7 @@ if __name__ == "__main__":
     argv = sys.argv[1:]
     if "--lang" in argv:
         i = argv.index("--lang")
-        LANG = "en" if argv[i + 1:i + 2] == ["en"] else "zh"
+        LANG = "zh" if argv[i + 1:i + 2] == ["zh"] else "en"
         del argv[i:i + 2]
     cmd, args = (argv[0] if argv else ""), argv[1:]
     actions = {"scan": scan, "report": report, "selftest": selftest, "history": history,
