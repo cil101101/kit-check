@@ -6,9 +6,9 @@
   },
   "plugins": [
     {
-      "name": "skill-manager",
+      "name": "kit-check",
       "source": "./",
-      "description": "Find, explain and clean up your Claude Code skills (/myskills), with at most one short reminder per message."
+      "description": "See what every Claude Code session carries (skills, plugins, agents, MCP tools), what each costs in tokens and what you never use (/kitcheck), with at most one short reminder per message."
     }
   ],
   "description": "Claude Code plugins by CIL Digital Service"

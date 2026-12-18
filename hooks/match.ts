@@ -67,7 +67,7 @@ export type Lang = 'zh' | 'en'
 // "技能提醒改英文" / "skill reminders in English": short messages about this tool only
 export function parseLang(raw: string): Lang | null {
   const t = raw.trim().toLowerCase()
-  if (t.length > 40 || !/技能|提醒|報告|skill|reminder|myskills/.test(t)) return null
+  if (t.length > 40 || !/技能|提醒|報告|skill|reminder|myskills|kitcheck/.test(t)) return null
   if (/(改|換|切換|設|用|變)成?\s*英文|in english|to english/.test(t)) return 'en'
   if (/(改|換|切換|設|用|變)成?\s*中文|in chinese|to chinese/.test(t)) return 'zh'
   return null
@@ -75,5 +75,5 @@ export function parseLang(raw: string): Lang | null {
 
 export const note = (slash: string, lang: Lang = 'en'): string =>
   lang === 'en'
-    ? `\n\n[skill-manager reminder, not written by the user: make the first line of your reply exactly "💡 Try ${slash}" and nothing else; do not start the skill yourself; then answer normally.]`
-    : `\n\n[skill-manager 提醒，非用戶所寫：請在回覆的第一行只寫「💡 可用 ${slash}」這一行，不加說明、不要自行啟動，然後正常回答。]`
+    ? `\n\n[kit-check reminder, not written by the user: make the first line of your reply exactly "💡 Try ${slash}" and nothing else; do not start the skill yourself; then answer normally.]`
+    : `\n\n[kit-check 提醒，非用戶所寫：請在回覆的第一行只寫「💡 可用 ${slash}」這一行，不加說明、不要自行啟動，然後正常回答。]`

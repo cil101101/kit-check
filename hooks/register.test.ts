@@ -56,7 +56,7 @@ test('a hand-made triggers.json without a skills list falls back to the automati
   expect(sent()).toContain('/assemblyai-transcribe')
 })
 
-test("/myskills saves Claude's own count of the skill listing for the report", async ($, engineOn) => {
+test("/kitcheck saves Claude's own count of the skill listing for the report", async ($, engineOn) => {
   const on = engineOn as any // the fakes below fill only the fields the mod reads
   const written: Record<string, string> = {}
   on('process.run', () => ({ value: { exitCode: 0, stdout: '/data\n', stderr: '' } }))
@@ -67,22 +67,32 @@ test("/myskills saves Claude's own count of the skill listing for the report", a
     mcpTools: [{ name: 'call', serverName: 'plugin_kit_api', tokens: 1000, isLoaded: true }],
   } } } }))
   on('fs.write', (_: unknown, e: { path: string; text: string }) => ((written[e.path.split(/[\\/]/).pop()!] = e.text), { value: {} }))
-  await $.command.run({ command: 'myskills', args: '' } as any)
+  await $.command.run({ command: 'kitcheck', args: '' } as any)
   const saved = JSON.parse(written['engine.json'] ?? '{}')
   expect(saved.skills).toEqual({ total: 3, included: 2, tokens: 90, rows: [{ name: 'polish', plugin: 'impeccable', tokens: 50 }] })
   expect(saved.agents).toEqual([{ type: 'kit:helper', source: 'plugin', tokens: 100 }])
   expect(saved.mcp).toEqual([{ server: 'plugin_kit_api', tokens: 1000, loaded: true }])
 })
 
-test('a new user gets the report in English; /myskills zh switches to Chinese', async ($, engineOn) => {
+test('a new user gets the report in English; /kitcheck zh switches to Chinese', async ($, engineOn) => {
   const on = engineOn as any
   let stored: unknown
   const runs: string[] = []
   on('process.run', (_: unknown, e: { argv: string[] }) => (runs.push(e.argv.join(' ')), { value: { exitCode: 0, stdout: 'ok\n', stderr: '' } }))
   on('store.get', () => ({ value: stored }))
   on('store.set', (_: unknown, e: { value: unknown }) => ((stored = e.value), { value: undefined }))
-  await $.command.run({ command: 'myskills', args: '' } as any)
+  await $.command.run({ command: 'kitcheck', args: '' } as any)
   expect(runs.some(r => r.includes('report --lang en'))).toBe(true)
   await $.command.run({ command: 'myskills', args: 'zh' } as any)
   expect(runs.some(r => r.includes('report --lang zh'))).toBe(true)
+})
+
+test('the old /myskills name still gives the report', async ($, engineOn) => {
+  const on = engineOn as any
+  const runs: string[] = []
+  on('process.run', (_: unknown, e: { argv: string[] }) => (runs.push(e.argv.join(' ')), { value: { exitCode: 0, stdout: 'ok\n', stderr: '' } }))
+  on('store.get', () => ({ value: undefined }))
+  const r = await $.command.run({ command: 'myskills', args: '' } as any)
+  expect(runs.some(x => x.includes('report --lang'))).toBe(true)
+  expect((r as any).text).toBe('ok')
 })

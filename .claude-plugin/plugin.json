@@ -1,13 +1,13 @@
 {
-  "name": "skill-manager",
-  "version": "0.3.0",
-  "description": "Find, explain and clean up your Claude Code skills (/myskills), with at most one short reminder per message.",
+  "name": "kit-check",
+  "version": "0.4.0",
+  "description": "See what every Claude Code session carries (skills, plugins, agents, MCP tools), what each costs in tokens and what you never use (/kitcheck), with at most one short reminder per message.",
   "types": "./types/index.d.ts",
   "author": {
     "name": "CIL Digital Service",
     "url": "https://cil101101.com"
   },
   "license": "MIT",
-  "homepage": "https://github.com/cil101101/skill-manager",
-  "repository": "https://github.com/cil101101/skill-manager"
+  "homepage": "https://github.com/cil101101/kit-check",
+  "repository": "https://github.com/cil101101/kit-check"
 }

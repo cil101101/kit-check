@@ -1,21 +1,26 @@
-"""skill-manager: find, explain and clean up Claude Code skills.
+"""kit-check: see what every Claude Code session carries (skills, plugins, agents, MCP tools) and clean it up.
 
-python skillmgr.py scan     # rebuild the skill list, add new usage from transcripts
-python skillmgr.py report   # print the cleanup report
-python skillmgr.py disable <skill or command> ...      # move your own skills out; logged, nothing deleted
-python skillmgr.py disable-plugin <plugin> ...          # turn whole plugins off via `claude plugin disable`
-python skillmgr.py restore [batch|last]                 # undo
-python skillmgr.py history
-python skillmgr.py where                                # print the data folder
-python skillmgr.py selftest
-Standard library only. Your data lives in ~/.claude/skill-manager/: skills.db (the source of truth), summary.json
+python kitcheck.py scan     # rebuild the skill list, add new usage from transcripts
+python kitcheck.py report   # print the cleanup report
+python kitcheck.py disable <skill or command> ...      # move your own skills out; logged, nothing deleted
+python kitcheck.py disable-plugin <plugin> ...          # turn whole plugins off via `claude plugin disable`
+python kitcheck.py restore [batch|last]                 # undo
+python kitcheck.py history
+python kitcheck.py where                                # print the data folder
+python kitcheck.py selftest
+Standard library only. Your data lives in ~/.claude/kit-check/: skills.db (the source of truth), summary.json
 (exported for the mod), config.json (optional settings), triggers.auto.json (reminder keywords from skill descriptions) and triggers.json (optional hand-made keywords that replace them).
 """
 import fnmatch, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path.home() / ".claude"
-DATA = HOME / "skill-manager"  # outside the plugin folder, so a plugin update never touches your data
+DATA = HOME / "kit-check"  # outside the plugin folder, so a plugin update never touches your data
+if not DATA.exists() and (HOME / "skill-manager" / "skills.db").exists():  # this tool was called skill-manager until v0.4
+    try:
+        (HOME / "skill-manager").rename(DATA)
+    except OSError:
+        pass  # another run may hold it open; the next run tries again
 LANG = "en"  # "zh" with --lang zh (the mod passes the person's choice)
 CONFIG = DATA / "config.json"  # optional: {"disabled_dirs": [...], "self_made": ["my-*"], "origins": {"skill-id": "..."}}
 
@@ -303,7 +308,7 @@ def label(r):
 
 
 def engine():
-    """Claude's own count of the skill listing, saved by the mod at each /myskills; None from a plain command line."""
+    """Claude's own count of the skill listing, saved by the mod at each /kitcheck; None from a plain command line."""
     try:
         e = json.loads((DATA / "engine.json").read_text(encoding="utf-8"))
         tok = {}
@@ -357,9 +362,9 @@ def plugin_report(s, e, tok):
             say("⚠ 沒有使用紀錄", "⚠ no recorded use")
         print(f"  {name}: {p['tokens']:,} {say('token', 'tokens')} ({p['tokens'] * 100 // total}%) · {parts} · {use}")
     print(say(f"  （% 是佔所有外掛合計 {total:,} token 的比例。使用紀錄從 {s.get('history_from') or '第一次掃描'} 起算，只算技能和指令。"
-              + ("" if e and "agents" in e else "代理人和 MCP 工具的 token 要在 Claude Code 裡打一次 /myskills 才會算進來。") + "關掉整個外掛：disable-plugin <名稱>）",
+              + ("" if e and "agents" in e else "代理人和 MCP 工具的 token 要在 Claude Code 裡打一次 /kitcheck 才會算進來。") + "關掉整個外掛：disable-plugin <名稱>）",
               f"  (% is the share of {total:,} tokens for all plugins together. Use history starts {s.get('history_from') or 'at the first scan'} and counts skills and commands only. "
-              + ("" if e and "agents" in e else "Agent and MCP tool tokens are added after you type /myskills once in Claude Code. ") + "To turn one off: disable-plugin <name>)"))
+              + ("" if e and "agents" in e else "Agent and MCP tool tokens are added after you type /kitcheck once in Claude Code. ") + "To turn one off: disable-plugin <name>)"))
 
 
 def report():
@@ -381,8 +386,8 @@ def report():
         print(say(f"啟用中 {t['enabled']} 個技能／指令，停用 {t['disabled']} 個。資料 {s['built']}",
                   f"{t['enabled']} skills/commands enabled, {t['disabled']} disabled. Data {s['built']}"))
     else:
-        print(say(f"啟用中 {t['enabled']} 個技能／指令，每次對話開頭的描述約 {t['enabled_tokens']:,} token（估計；在 Claude Code 裡打 /myskills 可拿到 Claude 自己算的數字）。停用 {t['disabled']} 個。資料 {s['built']}",
-                  f"{t['enabled']} skills/commands enabled; their descriptions take about {t['enabled_tokens']:,} tokens at the start of every session (estimate; type /myskills in Claude Code for Claude's own count). {t['disabled']} disabled. Data {s['built']}"))
+        print(say(f"啟用中 {t['enabled']} 個技能／指令，每次對話開頭的描述約 {t['enabled_tokens']:,} token（估計；在 Claude Code 裡打 /kitcheck 可拿到 Claude 自己算的數字）。停用 {t['disabled']} 個。資料 {s['built']}",
+                  f"{t['enabled']} skills/commands enabled; their descriptions take about {t['enabled_tokens']:,} tokens at the start of every session (estimate; type /kitcheck in Claude Code for Claude's own count). {t['disabled']} disabled. Data {s['built']}"))
     print(say(f"使用紀錄從 {s['history_from'] or '（尚無）'} 開始；這段期間用過的有 {t['used']} 個。來源不明 {t['unknown_origin']} 個。",
               f"Usage history starts {s['history_from'] or '(none yet)'}; {t['used']} were used in that time. Origin unknown: {t['unknown_origin']}."))
     if s["identical_groups"]:
@@ -526,7 +531,7 @@ def history():
 def finish(done, batch, verb, undo=True):
     if done:
         print(say(f"{verb} {len(done)} 項（批次 {batch}）：", f"{verb} {len(done)} (batch {batch}): ") + say("、", ", ").join(done))
-        print(say("重開 Claude Code 後生效。", "Takes effect when Claude Code restarts.") + (say("要復原：", " To undo: ") + "python skillmgr.py restore " + batch if undo else ""))
+        print(say("重開 Claude Code 後生效。", "Takes effect when Claude Code restarts.") + (say("要復原：", " To undo: ") + "python kitcheck.py restore " + batch if undo else ""))
         scan()
     else:
         print(say(f"沒有{verb}任何項目。", f"{verb}: nothing."))

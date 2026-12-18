@@ -14,5 +14,5 @@ export type SkillRow = {
 
 export type SkillData = { built: string; skills: SkillRow[] }
 
-// one row of summary.json written by skillmgr.py
+// one row of summary.json written by kitcheck.py
 export type InventoryRow = { id: string; name: string; plugin: string | null; enabled: number }
